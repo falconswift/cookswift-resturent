@@ -1,10 +1,10 @@
 # Vercel + Neon (after GitHub push)
 
-Repo: https://github.com/falconswift/cookswift-cafe
+Repo: https://github.com/falconswift/cookswift-resturent
 
 ## 1. Import on Vercel
 
-1. https://vercel.com/new → Import `falconswift/cookswift-cafe`
+1. https://vercel.com/new → Import `falconswift/cookswift-resturent` (Vercel project name: **bla-restaurant**)
 2. Framework: **Next.js** (uses `vercel.json`)
 3. Root directory: `.` (repo root)
 
