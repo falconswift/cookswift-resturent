@@ -1,3 +1,36 @@
+export type NeonAuthUser = { id: string; email: string };
+
+/** Browser-safe neon bearer (matches server `encodeNeonAccessToken`). */
+export function encodeNeonAccessTokenBrowser(user: NeonAuthUser): string {
+  const json = JSON.stringify({
+    sub: user.id,
+    email: user.email,
+    role: "authenticated",
+  });
+  const b64 = btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/g, "");
+  return `neon.${b64}`;
+}
+
+export function readBrowserCafeLocalAuth(): NeonAuthUser | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((s) => s.trim())
+    .find((s) => s.startsWith("cafe_local_auth="));
+  if (!match) return null;
+  try {
+    const raw = decodeURIComponent(match.slice("cafe_local_auth=".length));
+    const parsed = JSON.parse(raw) as NeonAuthUser;
+    if (parsed?.id && parsed?.email) return parsed;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 /** Persist Supabase-js session in localStorage (Neon bridge tokens are not JWTs). */
 export function persistNeonBridgeAuthSession(input: {
   user: { id: string; email: string };

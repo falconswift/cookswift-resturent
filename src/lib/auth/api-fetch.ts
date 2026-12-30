@@ -1,4 +1,8 @@
 import { createClient } from "@/lib/supabase/client";
+import {
+  encodeNeonAccessTokenBrowser,
+  readBrowserCafeLocalAuth,
+} from "@/lib/neon/browser-session";
 
 function readAccessTokenFromBrowserStorage(): string | null {
   if (typeof window === "undefined") return null;
@@ -23,8 +27,11 @@ export async function withApiAuthHeaders(
 ): Promise<RequestInit> {
   const supabase = createClient();
   const { data } = await supabase.auth.getSession();
+  const cafe = readBrowserCafeLocalAuth();
   const token =
-    data.session?.access_token ?? readAccessTokenFromBrowserStorage();
+    data.session?.access_token ??
+    readAccessTokenFromBrowserStorage() ??
+    (cafe ? encodeNeonAccessTokenBrowser(cafe) : null);
   const headers = new Headers(init?.headers);
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);

@@ -82,7 +82,7 @@ export async function requireApiUser(): Promise<AuthResult> {
     | null
     | undefined;
 
-  if (neonIdentity && isNeonSupabaseBridge()) {
+  if (isNeonSupabaseBridge() && (neonIdentity || accessToken?.startsWith("neon."))) {
     const neonProfile = await neonAuthUserProfile(user.id);
     profile = {
       shop_id: neonProfile.shopId,

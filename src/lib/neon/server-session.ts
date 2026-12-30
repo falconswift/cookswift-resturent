@@ -1,5 +1,7 @@
 import { cookies, headers } from "next/headers";
-import { decodeNeonAccessToken } from "@/lib/neon/auth";
+import { decodeNeonAccessToken, encodeNeonAccessToken } from "@/lib/neon/auth";
+import { parseLocalAuthFromCookies } from "@/lib/local-sqlite/local-auth";
+import { isNeonSupabaseBridge } from "@/lib/config";
 
 function parseSessionAccessToken(raw: string): string | null {
   if (!raw) return null;
@@ -59,6 +61,12 @@ export async function resolveServerAccessToken(): Promise<string | null> {
   for (const c of authCookies) {
     const token = parseSessionAccessToken(c.value);
     if (token) return token;
+  }
+
+  if (isNeonSupabaseBridge()) {
+    const cookieStore = await cookies();
+    const local = parseLocalAuthFromCookies(cookieStore.getAll());
+    if (local) return encodeNeonAccessToken(local);
   }
 
   return null;

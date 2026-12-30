@@ -50,6 +50,9 @@ export function RestaurantShiftProvider({
       });
       if (!res.ok) {
         setSession(null);
+        if (res.status === 401) {
+          console.warn("[restaurant-shift] API unauthorized — log out and log in again");
+        }
         return;
       }
       const json = (await res.json()) as { session?: RegisterSessionRow | null };
