@@ -68,8 +68,9 @@ const nextConfig: any = {
     return config;
   },
   async rewrites() {
+    if (process.env.NEXT_PUBLIC_NEON_SUPABASE_BRIDGE === "true") return [];
     const upstream = getSupabaseUpstreamBase();
-    if (!upstream) return [];
+    if (!upstream || upstream.includes("neon-placeholder")) return [];
     return [
       {
         source: "/supabase/:path*",

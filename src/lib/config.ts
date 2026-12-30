@@ -131,3 +131,10 @@ export function usesLocalDatabase(): boolean {
   if (isRestaurantProductBrand() && process.env.NEXT_PUBLIC_SUPABASE_URL?.trim()) return false;
   return false;
 }
+
+/** Vercel + Neon: same-origin `/supabase` API instead of hosted Supabase / GoTrue. */
+export function isNeonSupabaseBridge(): boolean {
+  if (process.env.NEXT_PUBLIC_NEON_SUPABASE_BRIDGE === "true") return true;
+  const url = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").toLowerCase();
+  return url.includes("neon-placeholder") || url.endsWith("/supabase");
+}
