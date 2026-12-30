@@ -69,25 +69,30 @@ export async function POST(request: NextRequest) {
     if (profile.role) {
       res.cookies.set("theaccounts_user_role", profile.role, cookieBase);
     }
-    const authCookieName = supabaseAuthCookieStorageKey();
-    if (authCookieName) {
-      const session = JSON.stringify({
-        access_token,
-        refresh_token: "neon-bridge-refresh",
-        expires_at,
-        expires_in: 60 * 60 * 24 * 7,
-        token_type: "bearer",
-        user: {
-          id: user.id,
-          email: user.email,
-          aud: "authenticated",
-          role: "authenticated",
-        },
-      });
-      res.cookies.set(authCookieName, session, {
-        ...cookieBase,
-        httpOnly: false,
-      });
+    const session = JSON.stringify({
+      access_token,
+      refresh_token: "neon-bridge-refresh",
+      expires_at,
+      expires_in: 60 * 60 * 24 * 7,
+      token_type: "bearer",
+      user: {
+        id: user.id,
+        email: user.email,
+        aud: "authenticated",
+        role: "authenticated",
+      },
+    });
+    const cookieNames = new Set<string>();
+    const envKey = supabaseAuthCookieStorageKey();
+    if (envKey) cookieNames.add(envKey);
+    const host = request.headers.get("host")?.split(":")[0] ?? "";
+    if (host) {
+      const label = host.split(".")[0];
+      if (label) cookieNames.add(`sb-${label}-auth-token`);
+      cookieNames.add(`sb-${host.replace(/\./g, "-")}-auth-token`);
+    }
+    for (const name of cookieNames) {
+      res.cookies.set(name, session, { ...cookieBase, httpOnly: false });
     }
     return res;
   } catch (err: unknown) {

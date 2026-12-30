@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient, createServiceSupabaseClient } from "@/lib/supabase/server";
+import {
+  resolveServerAccessToken,
+  userIdFromAccessToken,
+} from "@/lib/neon/server-session";
+import { neonAuthUserProfile } from "@/lib/neon/auth";
+import { isNeonSupabaseBridge } from "@/lib/config";
 import { isSuperAdmin } from "@/lib/auth/roles";
 import { resolveAccess, canAccessPanelLevel } from "@/lib/auth/resolveAccess";
 import { apiRoutePermission } from "@/lib/auth/rbac";
@@ -26,13 +32,42 @@ export type AuthResult =
  * Loads user_profiles for shop_id + role.
  */
 export async function requireApiUser(): Promise<AuthResult> {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+  const accessToken = await resolveServerAccessToken();
+  const supabase = await createServerSupabaseClient(accessToken);
 
-  if (error || !user) {
+  let user: User | null = null;
+  const neonIdentity =
+    accessToken && isNeonSupabaseBridge()
+      ? userIdFromAccessToken(accessToken)
+      : null;
+
+  if (neonIdentity) {
+    user = {
+      id: neonIdentity.id,
+      email: neonIdentity.email,
+      app_metadata: {},
+      user_metadata: {},
+      aud: "authenticated",
+      created_at: "",
+    } as User;
+  } else {
+    const {
+      data: { user: supabaseUser },
+      error,
+    } = await supabase.auth.getUser();
+    if (error || !supabaseUser) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: { code: "UNAUTHORIZED", message: "Authentication required." } },
+          { status: 401 }
+        ),
+      };
+    }
+    user = supabaseUser;
+  }
+
+  if (!user) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -42,11 +77,26 @@ export async function requireApiUser(): Promise<AuthResult> {
     };
   }
 
-  const { data: profile } = await supabase
-    .from("user_profiles")
-    .select("shop_id, role, permissions")
-    .eq("id", user.id)
-    .maybeSingle();
+  let profile:
+    | { shop_id: string | null; role: string | null; permissions: unknown }
+    | null
+    | undefined;
+
+  if (neonIdentity && isNeonSupabaseBridge()) {
+    const neonProfile = await neonAuthUserProfile(user.id);
+    profile = {
+      shop_id: neonProfile.shopId,
+      role: neonProfile.role,
+      permissions: null,
+    };
+  } else {
+    const { data } = await supabase
+      .from("user_profiles")
+      .select("shop_id, role, permissions")
+      .eq("id", user.id)
+      .maybeSingle();
+    profile = data;
+  }
 
   const role = profile?.role ?? null;
   const shopId = profile?.shop_id ?? null;

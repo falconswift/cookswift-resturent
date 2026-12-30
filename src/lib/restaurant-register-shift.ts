@@ -76,9 +76,8 @@ export async function openRestaurantShift(
 ): Promise<RegisterSessionRow> {
   const existing = await fetchOpenRegisterSession(supabase, opts.shopId);
   if (existing) {
-    throw new Error(
-      "A shift is already open. Close it before starting a new one."
-    );
+    // Neon / API auth desync often hid an open row while the UI showed “no shift”.
+    return existing;
   }
   const sessionType = opts.shiftLabel?.trim()
     ? `${RESTAURANT_SHIFT_SESSION_TYPE}:${opts.shiftLabel.trim()}`

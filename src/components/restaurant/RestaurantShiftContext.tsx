@@ -11,6 +11,7 @@ import React, {
 import { createClient } from "@/lib/supabase/client";
 import { useShop } from "@/context/ShopContext";
 import type { RegisterSessionRow } from "@/lib/restaurant-register-shift";
+import { apiFetch } from "@/lib/auth/api-fetch";
 
 type RestaurantShiftContextValue = {
   session: RegisterSessionRow | null;
@@ -44,8 +45,7 @@ export function RestaurantShiftProvider({
     }
     setLoading(true);
     try {
-      const res = await fetch("/api/restaurant/shift", {
-        credentials: "include",
+      const res = await apiFetch("/api/restaurant/shift", {
         cache: "no-store",
       });
       if (!res.ok) {

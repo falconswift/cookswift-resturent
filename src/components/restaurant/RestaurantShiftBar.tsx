@@ -17,6 +17,7 @@ import {
 import { formatDateTime } from "@/lib/timezone";
 import { useRestaurantShift } from "@/components/restaurant/RestaurantShiftContext";
 import { formatAppError } from "@/lib/errors/format-app-error";
+import { apiFetch } from "@/lib/auth/api-fetch";
 
 export function RestaurantShiftBar() {
   const { shopId, userId } = useShop();
@@ -39,10 +40,9 @@ export function RestaurantShiftBar() {
     if (!shopId) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/restaurant/shift", {
+      const res = await apiFetch("/api/restaurant/shift", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({
           action: "open",
           openingFloat: Number(openingFloat) || 0,
@@ -86,10 +86,9 @@ export function RestaurantShiftBar() {
     if (!session) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/restaurant/shift", {
+      const res = await apiFetch("/api/restaurant/shift", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({
           action: "close",
           sessionId: session.id,

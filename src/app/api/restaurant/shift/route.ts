@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireApiUser, enforceApiRbacOnAccess } from "@/lib/auth/apiAuth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   closeRestaurantShift,
   fetchOpenRegisterSession,
@@ -19,9 +18,8 @@ export async function GET() {
   if (!shopId) {
     return NextResponse.json({ error: "No shop context" }, { status: 400 });
   }
-  const supabase = await createServerSupabaseClient();
   try {
-    const session = await fetchOpenRegisterSession(supabase, shopId);
+    const session = await fetchOpenRegisterSession(auth.ctx.supabase, shopId);
     return NextResponse.json({ session });
   } catch (e) {
     const message = e instanceof Error ? e.message : "Failed to load shift";
@@ -63,7 +61,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const supabase = await createServerSupabaseClient();
+  const supabase = auth.ctx.supabase;
   const action = String(body.action || "");
 
   try {

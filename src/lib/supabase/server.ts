@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { createClient as createServiceClient } from "@supabase/supabase-js";
-import { usesLocalDatabase } from "@/lib/config";
+import { isNeonSupabaseBridge, usesLocalDatabase } from "@/lib/config";
 import { parseLocalAuthFromCookies } from "@/lib/local-sqlite/local-auth";
 import { createLocalServerClient } from "@/lib/local-sqlite/server-client";
 
@@ -9,8 +9,20 @@ import { createLocalServerClient } from "@/lib/local-sqlite/server-client";
  * Browser session cookies use `sb-<host-first-label>-auth-token` from NEXT_PUBLIC_SUPABASE_URL
  * (e.g. flame9.falconswift.online → sb-flame9-auth-token). Kong/internal URL alone would use sb-kong-*.
  */
+function resolveServerSupabaseBaseUrl(): string {
+  if (isNeonSupabaseBridge()) {
+    const vercel = process.env.VERCEL_URL?.trim();
+    if (vercel) return `https://${vercel.replace(/^https?:\/\//, "")}/supabase`;
+    const app = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (app) return `${app.replace(/\/$/, "")}/supabase`;
+  }
+  const internalUrl = process.env.SUPABASE_INTERNAL_URL?.trim();
+  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
+  return internalUrl || publicUrl;
+}
+
 export function supabaseAuthCookieStorageKey(): string | undefined {
-  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const publicUrl = resolveServerSupabaseBaseUrl() || process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   if (!publicUrl) return undefined;
   try {
     const host = new URL(publicUrl.replace(/\/$/, "/")).hostname;
@@ -26,7 +38,7 @@ export function supabaseAuthCookieStorageKey(): string | undefined {
  * Supabase client for Server Components / Route Handlers.
  * Local SQLite mode uses the same mock/JSON store as the dashboard.
  */
-export async function createServerSupabaseClient() {
+export async function createServerSupabaseClient(accessToken?: string | null) {
   if (usesLocalDatabase()) {
     const cookieStore = await cookies();
     const user = parseLocalAuthFromCookies(cookieStore.getAll());
@@ -34,11 +46,18 @@ export async function createServerSupabaseClient() {
   }
 
   const cookieStore = await cookies();
-  const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() || "";
-  const internalUrl = process.env.SUPABASE_INTERNAL_URL?.trim();
-  const url = internalUrl || publicUrl;
+  const url = resolveServerSupabaseBaseUrl();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   const authCookieName = supabaseAuthCookieStorageKey();
+
+  if (accessToken && isNeonSupabaseBridge()) {
+    return createServiceClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+    });
+  }
 
   return createServerClient(url, anonKey, {
     ...(authCookieName ? { cookieOptions: { name: authCookieName } } : {}),
@@ -67,10 +86,7 @@ export function createServiceSupabaseClient() {
     return createLocalServerClient(null);
   }
 
-  const url =
-    process.env.SUPABASE_INTERNAL_URL?.trim() ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    "";
+  const url = resolveServerSupabaseBaseUrl();
   const serviceKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SERVICE_KEY ||

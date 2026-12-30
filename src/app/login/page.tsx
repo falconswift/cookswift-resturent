@@ -32,6 +32,10 @@ import { FLAME9_LOCAL_LOGINS } from "@/lib/local-sqlite/seed-data";
 import { persistLocalAuthCookie } from "@/lib/local-sqlite/local-auth";
 import { notifyLeadersAfterSuccess } from "@/lib/notifications/client-emit";
 import { buildStaffLoginNotification } from "@/lib/notifications/builders";
+import {
+  persistNeonBridgeAuthSession,
+  shouldUseNeonSignInClient,
+} from "@/lib/neon/browser-session";
 
 const smoothEase = [0.16, 1, 0.3, 1] as const;
 
@@ -284,6 +288,54 @@ export default function LoginPage() {
         } else if (!res.ok) {
           toast.error("Sign in failed", {
             description: json.error || `Server returned ${res.status}`,
+          });
+          return;
+        }
+      }
+
+      if (shouldUseNeonSignInClient()) {
+        const neonRes = await fetch("/api/auth/neon-sign-in", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ email: emailNorm, password: passwordNorm }),
+        });
+        const neonJson = (await neonRes.json()) as {
+          user?: { id: string; email: string };
+          profile?: { shopId?: string | null; name?: string | null; role?: string | null };
+          access_token?: string;
+          refresh_token?: string;
+          expires_at?: number;
+          error?: string;
+        };
+        if (neonRes.ok && neonJson.user && neonJson.access_token) {
+          await supabase.auth.setSession({
+            access_token: neonJson.access_token,
+            refresh_token: neonJson.refresh_token ?? "neon-bridge-refresh",
+          });
+          persistNeonBridgeAuthSession({
+            user: neonJson.user,
+            access_token: neonJson.access_token,
+            refresh_token: neonJson.refresh_token,
+            expires_at: neonJson.expires_at,
+          });
+          persistLocalAuthCookie(neonJson.user);
+          void notifyLeadersOnStaffLogin(neonJson.user, neonJson.profile);
+          toast.success("Welcome back", {
+            description: "Launching Falcon Swift Restaurant Terminal...",
+          });
+          await routeAfterLogin();
+          return;
+        }
+        if (neonRes.status === 401) {
+          toast.error("Sign in failed", {
+            description: neonJson.error || "Invalid email or password.",
+          });
+          return;
+        }
+        if (neonRes.status >= 500) {
+          toast.error("Sign in failed", {
+            description: neonJson.error || `Server error ${neonRes.status}`,
           });
           return;
         }
